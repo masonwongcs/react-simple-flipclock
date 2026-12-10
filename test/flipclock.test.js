@@ -156,3 +156,109 @@ test("className and style reach the root", () => {
   assert.strictEqual(node.style.color, "red");
   unmount();
 });
+
+// ---- clock mode ----
+
+// Local time, so the test passes in any time zone
+const at = (h, m, s, ms = 0) => clock.setSystemTime(new Date(2026, 0, 1, h, m, s, ms).getTime());
+
+test("clock shows the current local time and ticks on the second", () => {
+  at(9, 41, 58, 400);
+  render(el({ clock: true }));
+  assert.strictEqual(label(), "09:41:58");
+  assert.strictEqual(shown(), "094158");
+  tick(600); // lands on the wall-clock second, not 1s after mount
+  assert.strictEqual(label(), "09:41:59");
+  tick(1000);
+  assert.strictEqual(label(), "09:42:00");
+  unmount();
+});
+
+test("clock without seconds shows HH:MM and changes on the minute", () => {
+  at(23, 59, 30);
+  render(el({ clock: true, showSeconds: false }));
+  assert.strictEqual(label(), "23:59");
+  assert.strictEqual(container.querySelectorAll(".digit-wrapper").length, 4);
+  tick(29000);
+  assert.strictEqual(label(), "23:59");
+  tick(1000);
+  assert.strictEqual(label(), "00:00");
+  unmount();
+});
+
+test("clock server render shows zeros and no browser time", () => {
+  const html = renderToString(el({ clock: true }));
+  assert.ok(html.includes('aria-label="00:00:00"'));
+});
+
+test("unmounting a clock leaves none of its timers running", () => {
+  render(el({ clock: true }));
+  tick(2500);
+  unmount();
+  const ours = Object.values(clock.timers || {}).filter((t) => /tick|start/.test(String(t.func)));
+  assert.strictEqual(ours.length, 0);
+});
+
+test("switching from countdown to clock stops the countdown", () => {
+  let done = 0;
+  at(12, 0, 0);
+  render(el({ seconds: 2, onComplete: () => done++ }));
+  render(el({ clock: true }));
+  tick(5000);
+  assert.strictEqual(done, 0);
+  assert.strictEqual(label(), "12:00:05");
+  unmount();
+});
+
+// ---- flip ----
+
+// The digit each split-flap card has landed on (its static top half)
+const flipped = () =>
+  [...container.querySelectorAll(".flip-card")]
+    .map((card) => card.querySelector(".flip-card-top:not(.flip-card-flap)").textContent)
+    .join("");
+
+test("flip counts down on split-flap cards", () => {
+  render(el({ seconds: 65, flip: true }));
+  assert.strictEqual(container.querySelectorAll(".flip-card").length, 4);
+  assert.strictEqual(container.querySelectorAll(".digit-wrapper").length, 0);
+  tick(1000);
+  assert.strictEqual(flipped(), "0105");
+  tick(1000);
+  assert.strictEqual(flipped(), "0104");
+  assert.strictEqual(label(), "01:04");
+  unmount();
+});
+
+test("flip turns the old digit's top over to the new one", () => {
+  const calls = [];
+  const proto = window.HTMLElement.prototype;
+  proto.animate = function (keyframes) {
+    calls.push({ el: this, keyframes });
+    return { cancel() {} };
+  };
+  try {
+    at(9, 41, 59);
+    render(el({ clock: true, flip: true, showSeconds: false }));
+    calls.length = 0; // the mount itself flips 00:00 to the time
+    tick(1000);
+    const card = container.querySelectorAll(".flip-card")[3];
+    const [fall, land] = calls.filter((c) => card.contains(c.el));
+    // Top flap shows the old digit and falls; bottom flap shows the new one and lands
+    assert.strictEqual(fall.el.textContent, "1");
+    assert.strictEqual(fall.keyframes[1].transform, "rotateX(-90deg)");
+    assert.strictEqual(land.el.textContent, "2");
+    assert.strictEqual(land.keyframes[1].transform, "rotateX(0deg)");
+    // Unchanged cards do not flip
+    const still = container.querySelectorAll(".flip-card")[0];
+    assert.strictEqual(calls.filter((c) => still.contains(c.el)).length, 0);
+  } finally {
+    delete proto.animate;
+  }
+  unmount();
+});
+
+test("flip server render is a plain card stack", () => {
+  const html = renderToString(el({ seconds: 90, flip: true, dark: true }));
+  assert.ok(html.includes("flip-card"));
+});

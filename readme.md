@@ -1,6 +1,6 @@
 # react-simple-flipclock
 
-A very simple flip clock countdown for React, animated with CSS transitions. No dependencies.
+A very simple flip clock for React: a countdown or the current time, with sliding digits or real split-flap cards. No dependencies.
 
 ## Table of Contents
 
@@ -8,6 +8,7 @@ A very simple flip clock countdown for React, animated with CSS transitions. No 
 - [Installation](#installation)
 - [Usage](#usage)
 - [Props](#props)
+- [Styling](#styling)
 - [Upgrading from 0.x](#upgrading-from-0x)
 
 ## Demo
@@ -40,16 +41,52 @@ export default function App() {
 }
 ```
 
+### Current time
+
+```tsx
+<Flipclock clock /> // HH:MM:SS, the viewer's local time (24-hour)
+<Flipclock clock showSeconds={false} /> // HH:MM
+```
+
+The clock changes on the wall-clock second (or minute), so every clock on a page turns together. It renders `00:00:00` on the server and shows the viewer's time once mounted, so hydration never mismatches.
+
+### Split-flap cards
+
+Add `flip` to either mode to turn each digit like a real flip clock: the top half of the old digit falls forward over the hinge and the new digit's bottom half lands.
+
+```tsx
+<Flipclock clock flip dark fontSize={48} />
+<Flipclock seconds={300} flip />
+```
+
+The flip runs on the Web Animations API, so it still needs no stylesheet. Where that API is missing, the cards change without animating.
+
 ## Props
 
-| Prop         | Type                  | Default | Description                                        |
-| ------------ | --------------------- | ------- | -------------------------------------------------- |
-| `seconds`    | `number`              | —       | Countdown length in seconds                        |
-| `dark`       | `boolean`             | `false` | Light digits on dark tiles                         |
-| `fontSize`   | `number`              | `16`    | Digit size in px                                   |
-| `className`  | `string`              | —       | Extra class on the root `.react-simple-flipclock`  |
-| `style`      | `React.CSSProperties` | —       | Extra styles on the root                           |
-| `onComplete` | `() => void`          | —       | Called once when the countdown reaches zero        |
+| Prop          | Type                  | Default | Description                                                  |
+| ------------- | --------------------- | ------- | ------------------------------------------------------------ |
+| `seconds`     | `number`              | —       | Countdown length in seconds (required unless `clock`)        |
+| `clock`       | `boolean`             | `false` | Show the current local time instead of a countdown           |
+| `showSeconds` | `boolean`             | `true`  | With `clock`: show seconds as well as hours and minutes      |
+| `flip`        | `boolean`             | `false` | Split-flap cards instead of sliding digits                   |
+| `dark`        | `boolean`             | `false` | Light digits on dark tiles                                   |
+| `fontSize`    | `number`              | `16`    | Digit size in px                                             |
+| `className`   | `string`              | —       | Extra class on the root `.react-simple-flipclock`            |
+| `style`       | `React.CSSProperties` | —       | Extra styles on the root                                     |
+| `onComplete`  | `() => void`          | —       | Countdown only: called once when it reaches zero             |
+
+## Styling
+
+Every part has a class, and styles are inline, so overrides need `!important`:
+
+- `.react-simple-flipclock`: the root
+- `.countdown-separator`: each colon
+- Sliding digits: `.countdown-timer-item` (the tile) and `.digit-wrapper` (the strip of 9…0)
+- Split-flap cards: `.flip-card`, its halves `.flip-card-top` and `.flip-card-bottom` (the moving ones also have `.flip-card-flap`), and `.flip-card-hinge`
+
+```css
+.react-simple-flipclock .flip-card-top { background: #2b0a3d !important; }
+```
 
 ## Upgrading from 0.x
 
