@@ -1,7 +1,7 @@
 {
   "name": "react-simple-flipclock",
-  "version": "1.0.0",
-  "description": "A simple flip clock countdown for React, animated with CSS transitions. No dependencies.",
+  "version": "1.1.0",
+  "description": "A simple flip clock for React: a countdown or the current time, with sliding digits or split-flap cards. No dependencies.",
   "main": "./build/index.js",
   "module": "./build/esm/index.js",
   "types": "./build/index.d.ts",
@@ -19,7 +19,9 @@
     "simple",
     "react",
     "countdown",
-    "timer"
+    "timer",
+    "clock",
+    "split-flap"
   ],
   "author": "masonwongcs",
   "contributors": [
