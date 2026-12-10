@@ -1,11 +1,16 @@
 {
   "compilerOptions": {
-    "noImplicitAny": true,
-    "module": "esnext",
-    "target": "es5",
+    "target": "es2017",
+    "lib": ["dom", "es2017"],
+    "module": "commonjs",
+    "moduleResolution": "node10",
     "jsx": "react",
-    "allowJs": true,
-    "allowSyntheticDefaultImports": true,
-    "moduleResolution": "node"
-  }
+    "strict": true,
+    "declaration": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "rootDir": "lib",
+    "outDir": "build"
+  },
+  "include": ["lib"]
 }

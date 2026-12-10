@@ -1,0 +1,40 @@
+name: Release
+
+# Publishing a GitHub release (tag vX.Y.Z) publishes that version to npm.
+# Auth is npm trusted publishing (OIDC): no npm token is stored in this repo.
+# One-time setup on npmjs.com: package Settings → Trusted publisher → GitHub Actions,
+# repository masonwongcs/react-simple-flipclock, workflow file release.yml.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+  id-token: write # lets npm verify this workflow, and signs provenance
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      # Trusted publishing needs npm 11.5.1 or later
+      - run: npm install -g npm@^11.5.1
+      - run: npm ci
+
+      - name: Check the tag matches package.json
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [ "${GITHUB_REF_NAME#v}" != "$version" ]; then
+            echo "::error::Release tag $GITHUB_REF_NAME does not match package.json version $version"
+            exit 1
+          fi
+
+      - run: npm test
+
+      # Prereleases (e.g. v1.1.0-beta.1) go to the "next" tag so they never become "latest"
+      - name: Publish to npm
+        run: npm publish --provenance --access public ${{ github.event.release.prerelease && '--tag next' || '' }}

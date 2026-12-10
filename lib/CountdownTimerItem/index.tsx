@@ -1,29 +1,63 @@
 import * as React from "react";
 
-interface CountdownTimerItem {
-  translateY: number;
+const DIGITS = [9, 8, 7, 6, 5, 4, 3, 2, 1, 0];
+
+export interface CountdownTimerItemProps {
+  digit: number;
+  fontSize?: number;
+  dark?: boolean;
 }
-const CountdownTimerItem: React.FC<CountdownTimerItem> = ({ translateY }) => (
-  <div className="countdown-timer-item">
+
+/** One digit column: a strip of 9…0 that slides to show `digit` */
+const CountdownTimerItem = ({ digit, fontSize, dark }: CountdownTimerItemProps) => {
+  const offset = 9 - digit;
+  const height = fontSize ? fontSize * 1.75 : 28;
+
+  return (
     <div
-      className="digit-wrapper"
+      className="countdown-timer-item"
+      aria-hidden="true"
       style={{
-        transform: `translateY(-${translateY}0%`,
-        transitionDuration: `${translateY === 0 ? 200 : 500}ms`
+        background: dark ? "rgba(0, 0, 0, 0.7)" : "rgba(0, 0, 0, 0.2)",
+        borderRadius: 4,
+        overflow: "hidden",
+        width: fontSize ? fontSize * 1.25 : 18,
+        height: "100%",
+        position: "relative",
+        boxSizing: "border-box",
+        margin: "0 2px",
+        color: dark ? "#fff" : "#000",
       }}
     >
-      <span>9</span>
-      <span>8</span>
-      <span>7</span>
-      <span>6</span>
-      <span>5</span>
-      <span>4</span>
-      <span>3</span>
-      <span>2</span>
-      <span>1</span>
-      <span>0</span>
+      <div
+        className="digit-wrapper"
+        style={{
+          position: "absolute",
+          width: "100%",
+          transform: `translateY(-${offset * 10}%)`,
+          // Wrapping back to 9 runs the whole strip, so it goes faster
+          transition: `transform ${offset === 0 ? 200 : 500}ms cubic-bezier(0.4, 0, 0.2, 1)`,
+          willChange: "transform",
+        }}
+      >
+        {DIGITS.map((value) => (
+          <span
+            key={value}
+            style={{
+              position: "relative",
+              height,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              fontSize: fontSize || 16,
+            }}
+          >
+            {value}
+          </span>
+        ))}
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 export default CountdownTimerItem;
