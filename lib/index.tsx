@@ -1,70 +1,88 @@
+"use client";
+
 import * as React from "react";
-import { useMemo, useEffect } from "react";
-import { flipclockStyle } from "./styled";
-import { useClockDigit } from "./hooks";
-import CountdownTimerItem from "./CountdownTimerItem";
+import CountdownTimerItem from "./CountdownTimerItem/index.js";
+import { durationFor, toDigits, useCountdown } from "./hooks.js";
 
-const dynamicStyle = document.createElement("style");
-dynamicStyle.type = "text/css";
-
-interface FlipclockProps {
-  dark?: boolean;
+export interface FlipclockProps {
+  /** Countdown length in seconds; days show above 24 hours (up to 999 days) */
   seconds: number;
+  /** Light digits on dark tiles */
+  dark?: boolean;
+  /** Digit size in px (default 16) */
   fontSize?: number;
+  className?: string;
+  style?: React.CSSProperties;
+  /** Called once when the countdown reaches zero */
+  onComplete?: () => void;
 }
-const Flipclock: React.FC<FlipclockProps> = ({ dark, seconds, fontSize }) => {
-  const duration = useMemo(
-    () =>
-      seconds > 24 * 60 * 60 ? "days" : seconds > 3600 ? "hours" : "seconds",
-    [seconds]
+
+const Flipclock = ({ seconds, dark, fontSize, className, style, onComplete }: FlipclockProps) => {
+  const remaining = useCountdown(seconds, onComplete);
+  const duration = durationFor(seconds);
+  const [d1, d2, d3, h1, h2, m1, m2, s1, s2] = toDigits(remaining === null ? 0 : remaining);
+  const color = dark ? "#fff" : "#000";
+
+  const item = (digit: number) => <CountdownTimerItem digit={digit} fontSize={fontSize} dark={dark} />;
+  const separator = (
+    <span
+      className="countdown-separator"
+      aria-hidden="true"
+      style={{
+        fontSize: fontSize || 16,
+        padding: fontSize ? fontSize / 16 : 1,
+        boxSizing: "border-box",
+        color,
+      }}
+    >
+      :
+    </span>
   );
 
-  useEffect(() => {
-    const head = document.querySelector("head") as HTMLHeadElement;
-    dynamicStyle.innerHTML = flipclockStyle({
-      fontSize,
-      dark
-    });
-    head.append(dynamicStyle);
-    return () => {
-      dynamicStyle.remove();
-    };
-  }, []);
-
-  const {
-    day1TranslateY,
-    day2TranslateY,
-    day3TranslateY,
-    hour1TranslateY,
-    hour2TranslateY,
-    minute1TranslateY,
-    minute2TranslateY,
-    second1TranslateY,
-    second2TranslateY
-  } = useClockDigit({ seconds, duration });
+  // The digit strips read as noise to screen readers; announce the time instead
+  const label = [
+    duration === "days" ? `${d1}${d2}${d3}` : null,
+    duration !== "seconds" ? `${h1}${h2}` : null,
+    `${m1}${m2}`,
+    `${s1}${s2}`,
+  ]
+    .filter(Boolean)
+    .join(":");
 
   return (
-    <div className="react-simple-flipclock">
+    <div
+      className={className ? `react-simple-flipclock ${className}` : "react-simple-flipclock"}
+      role="timer"
+      aria-label={label}
+      style={{
+        display: "flex",
+        alignItems: "center",
+        height: fontSize ? fontSize * 1.75 : 28,
+        overflow: "hidden",
+        fontFamily: '"Arial", sans-serif',
+        ...style,
+      }}
+    >
       {duration === "days" && (
         <>
-          <CountdownTimerItem translateY={day1TranslateY} />
-          <CountdownTimerItem translateY={day2TranslateY} />
-          <CountdownTimerItem translateY={day3TranslateY} />
-          <span className="countdown-separator">:</span>
+          {item(d1)}
+          {item(d2)}
+          {item(d3)}
+          {separator}
         </>
       )}
-      {(duration === "days" || duration === "hours") && (
+      {duration !== "seconds" && (
         <>
-          <CountdownTimerItem translateY={hour1TranslateY} />
-          <CountdownTimerItem translateY={hour2TranslateY} />
-          <span className="countdown-separator">:</span>
+          {item(h1)}
+          {item(h2)}
+          {separator}
         </>
       )}
-      <CountdownTimerItem translateY={minute1TranslateY} />
-      <CountdownTimerItem translateY={minute2TranslateY} />
-      <span className="countdown-separator">:</span>
-      <CountdownTimerItem translateY={second1TranslateY} />
-      <CountdownTimerItem translateY={second2TranslateY} />
+      {item(m1)}
+      {item(m2)}
+      {separator}
+      {item(s1)}
+      {item(s2)}
     </div>
   );
 };

@@ -1,86 +1,62 @@
-import { useEffect, useState } from "react";
-import moment from "moment";
+import { useEffect, useRef, useState } from "react";
 
-type Duration = "days" | "hours" | "seconds";
+export type Duration = "days" | "hours" | "seconds";
 
-export const useClockDigit = ({
-  seconds,
-  duration,
-}: {
-  seconds: number;
-  duration: Duration;
-}) => {
-  const [currentSeconds, setCurrentSeconds] = useState(seconds);
-  const [day1TranslateY, setDay1TranslateY] = useState(9);
-  const [day2TranslateY, setDay2TranslateY] = useState(9);
-  const [day3TranslateY, setDay3TranslateY] = useState(9);
-  const [hour1TranslateY, setHour1TranslateY] = useState(9);
-  const [hour2TranslateY, setHour2TranslateY] = useState(9);
-  const [minute1TranslateY, setMinute1TranslateY] = useState(9);
-  const [minute2TranslateY, setMinute2TranslateY] = useState(9);
-  const [second1TranslateY, setSecond1TranslateY] = useState(9);
-  const [second2TranslateY, setSecond2TranslateY] = useState(9);
+/** Which columns to show: days only for more than a day, hours for more than an hour */
+export const durationFor = (seconds: number): Duration =>
+  seconds > 24 * 60 * 60 ? "days" : seconds > 60 * 60 ? "hours" : "seconds";
+
+const pad = (value: number, width: number) => {
+  let text = String(value);
+  while (text.length < width) text = "0" + text;
+  return text;
+};
+
+/** Splits whole seconds into the nine clock digits, DDD HH MM SS (days cap at 999) */
+export const toDigits = (total: number): number[] => {
+  const s = Math.max(0, Math.floor(total));
+  const days = Math.min(999, Math.floor(s / 86400));
+  const hours = Math.floor((s % 86400) / 3600);
+  const minutes = Math.floor((s % 3600) / 60);
+  const seconds = s % 60;
+  return (pad(days, 3) + pad(hours, 2) + pad(minutes, 2) + pad(seconds, 2)).split("").map(Number);
+};
+
+/** A timeout may fire a little early; this much slack still counts as the next second */
+const EARLY_SLACK_MS = 20;
+
+/**
+ * Seconds left on a countdown of `seconds`. Like the 0.x releases, the clock
+ * starts on zeros and flips to the start value after one second, then counts
+ * down once a second. Time is measured from the mount, so ticks never drift
+ * and a throttled background tab catches up on its next tick.
+ * Returns `null` until the first tick.
+ */
+export const useCountdown = (seconds: number, onComplete?: () => void): number | null => {
+  const [remaining, setRemaining] = useState<number | null>(null);
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
 
   useEffect(() => {
-    setCurrentSeconds(seconds);
-  }, [seconds]);
+    const start = Date.now();
+    let timer: ReturnType<typeof setTimeout>;
 
-  useEffect(() => {
-    const flipClockInterval = setInterval(function () {
-      if (currentSeconds < 0) {
-        clearInterval(flipClockInterval);
+    const tick = () => {
+      const elapsed = Date.now() - start;
+      const ticks = Math.max(1, Math.floor((elapsed + EARLY_SLACK_MS) / 1000));
+      const next = Math.max(0, seconds - (ticks - 1));
+      setRemaining(next);
+      if (next === 0) {
+        if (onCompleteRef.current) onCompleteRef.current();
         return;
       }
-
-      const formatted = moment
-        .utc(currentSeconds * 1000)
-        .subtract(1, "days")
-        .format("DDDD:HH:mm:ss");
-
-      const day1 = Number(formatted[0]);
-      const day2 = Number(formatted[1]);
-      const day3 = Number(formatted[2]);
-
-      const hour1 = Number(formatted[4]);
-      const hour2 = Number(formatted[5]);
-
-      const minute1 = Number(formatted[7]);
-      const minute2 = Number(formatted[8]);
-
-      const second1 = Number(formatted[10]);
-      const second2 = Number(formatted[11]);
-      if (duration === "days") {
-        setDay1TranslateY(9 - day1);
-        setDay2TranslateY(9 - day2);
-        setDay3TranslateY(9 - day3);
-      }
-      if (duration === "days" || duration === "hours") {
-        setHour1TranslateY(9 - hour1);
-        setHour2TranslateY(9 - hour2);
-      }
-      setMinute1TranslateY(9 - minute1);
-      setMinute2TranslateY(9 - minute2);
-
-      setSecond1TranslateY(9 - second1);
-      setSecond2TranslateY(9 - second2);
-
-      setCurrentSeconds(currentSeconds - 1);
-    }, 1000);
-
-    return () => {
-      clearInterval(flipClockInterval);
+      timer = setTimeout(tick, 1000 - ((Date.now() - start) % 1000));
     };
-  }, [currentSeconds, duration]);
 
-  return {
-    day1TranslateY,
-    day2TranslateY,
-    day3TranslateY,
-    hour1TranslateY,
-    hour2TranslateY,
-    minute1TranslateY,
-    minute2TranslateY,
-    second1TranslateY,
-    second2TranslateY,
-  };
+    setRemaining(null);
+    timer = setTimeout(tick, 1000);
+    return () => clearTimeout(timer);
+  }, [seconds]);
+
+  return remaining;
 };
