@@ -11,7 +11,7 @@
   ],
   "scripts": {
     "build": "rm -rf build && tsc -p tsconfig.json && tsc -p tsconfig.esm.json && node -e \"require('fs').writeFileSync('build/esm/package.json', JSON.stringify({type:'module'}))\"",
-    "test": "npm run build && node --test test/",
+    "test": "npm run build && node --test test/*.test.js",
     "prepublishOnly": "npm run build"
   },
   "keywords": [
